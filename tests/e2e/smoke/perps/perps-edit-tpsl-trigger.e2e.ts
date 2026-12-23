@@ -14,10 +14,10 @@ import PerpsE2EModifiers from '../../../helpers/perps/perps-modifiers.js';
 import { TestSuiteParams } from '../../../framework/index.js';
 import {
   beginPerpsSmokeTestPlaywright,
-  buildPerpsSmokeFixture,
   PERPS_SMOKE_MARKET_SYMBOL,
   setupPerpsSmokeMocks,
 } from '../../../helpers/perps/perps-smoke-helpers.js';
+import { buildPerpsSmokeFixture } from '../../support/perps-fixture.ts';
 
 test.describe(SmokePerps('Perps - Edit TP/SL trigger'), () => {
   test('adds stop loss to an open long from market details and closes when mark crosses SL', async ({

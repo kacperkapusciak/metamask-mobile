@@ -147,15 +147,6 @@ export class NativeTree {
     throw new Error(`Unsupported native selector: ${selector}`);
   }
 
-  /** What the screen shows, to tell whether it still changes. */
-  get fingerprint(): string {
-    return this.nodes
-      .map(({ attributes: { type, name, label, value, x, y } }) =>
-        [type, name, label, value, x, y].join(),
-      )
-      .join('\n');
-  }
-
   toXml(): string {
     return this.dom().toString();
   }

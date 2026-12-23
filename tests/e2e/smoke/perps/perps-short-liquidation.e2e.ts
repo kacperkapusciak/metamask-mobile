@@ -14,10 +14,10 @@ import {
 } from '../../../flows/perps.flow.js';
 import {
   beginPerpsSmokeTestPlaywright,
-  buildPerpsSmokeFixture,
   PERPS_SMOKE_MARKET_SYMBOL,
   setupPerpsSmokeMocks,
 } from '../../../helpers/perps/perps-smoke-helpers.js';
+import { buildPerpsSmokeFixture } from '../../support/perps-fixture.ts';
 
 const NON_LIQUIDATING_MARK_PRICE = '2600.00';
 const LIQUIDATING_MARK_PRICE = '100000.00';

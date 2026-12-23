@@ -16,9 +16,9 @@ import { setupRemoteFeatureFlagsMock } from '../../../api-mocking/helpers/remote
 import { Mockttp } from 'mockttp';
 import {
   beginPerpsSmokeTestPlaywright,
-  buildPerpsSmokeFixture,
   PERPS_SMOKE_PERMISSIONS,
 } from '../../../helpers/perps/perps-smoke-helpers.js';
+import { buildPerpsSmokeFixture } from '../../support/perps-fixture.ts';
 
 const ENABLE_PERPS_WITHDRAW_ANY_TOKEN = {
   confirmations_pay_post_quote: {

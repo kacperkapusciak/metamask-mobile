@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { Device } from '@e2e-dev/mobile';
-import type { Screen } from 'e2e';
+import { expect, type Screen } from 'e2e';
 import { E2eElement, hasVisibleArea, pause } from './e2e-element.ts';
 import {
   NativeTree,
@@ -98,13 +98,17 @@ export class E2eDriver {
 
   // Reading the screen
 
-  async tree(): Promise<NativeTree> {
+  private async capture(): Promise<NativeTree> {
     const { client } = this.options.device.unstable_raw;
+    const { nodes } = await client.capture.snapshot({ raw: true });
+    return new NativeTree(nodes as SnapshotNode[]);
+  }
+
+  async tree(): Promise<NativeTree> {
     for (let attempt = 0; ; attempt++) {
       if (attempt === 8) throw new Error('An alert stays on the screen');
       try {
-        const { nodes } = await client.capture.snapshot({ raw: true });
-        const tree = new NativeTree(nodes as SnapshotNode[]);
+        const tree = await this.capture();
         if (!tree.nodes.some(isAlert)) {
           this.alertSince = undefined;
           return tree;
@@ -113,7 +117,11 @@ export class E2eDriver {
         if (Date.now() - this.alertSince < AUTO_ACCEPT_MS) return tree;
         this.alertSince = undefined;
         await this.options.device.alert('accept');
-        await pause(700);
+        await expect
+          .poll(async () => (await this.capture()).nodes.some(isAlert), {
+            timeout: 5_000,
+          })
+          .toBe(false);
       } catch (error) {
         if (attempt >= 2) throw error;
         await pause(500);
@@ -206,8 +214,7 @@ export class E2eDriver {
     const deadline = Date.now() + 60_000;
     for (;;) {
       try {
-        await this.options.screen.tapAt(point);
-        return await this.settle();
+        return await this.options.screen.tapAt(point);
       } catch (error) {
         // The runner refuses the touch while an earlier capture of a long web
         // page overruns, so nothing was tapped yet.
@@ -216,22 +223,6 @@ export class E2eDriver {
         }
         await pause(2_000);
       }
-    }
-  }
-
-  /**
-   * Waits for the screen a tap changes to stop changing. The page objects probe
-   * for optional sheets once, and count on the pause an Appium click has.
-   */
-  private async settle(): Promise<void> {
-    await pause(600);
-    let last: string | undefined;
-    const deadline = Date.now() + 2_000;
-    while (Date.now() < deadline) {
-      const { fingerprint } = await this.tree();
-      if (fingerprint === last) return;
-      last = fingerprint;
-      await pause(200);
     }
   }
 
@@ -244,6 +235,18 @@ export class E2eDriver {
 
   private async reveal(element: E2eElement): Promise<NativeNode> {
     let node = await element.locate();
+    if (element.selector.startsWith('//XCUIElementTypeKeyboard')) {
+      // The keys are in the tree before the keyboard has slid in.
+      await expect
+        .poll(
+          async () => {
+            node = await element.locate();
+            return node !== undefined && this.isVisible(node);
+          },
+          { timeout: 10_000 },
+        )
+        .toBe(true);
+    }
     for (let scrolls = 0; node && !this.isVisible(node); scrolls++) {
       const { width, height } = this.options.viewport;
       const { rect } = node;
@@ -257,8 +260,7 @@ export class E2eDriver {
               ? 'left'
               : 'right';
       await this.swipe({ direction, percent: 0.5 });
-      await pause(500);
-      node = await element.locate();
+      node = await this.settled(element, node);
     }
     if (!node || !this.isVisible(node)) {
       throw new Error(`Element "${element.selector}" is not on the screen`);
@@ -275,7 +277,7 @@ export class E2eDriver {
     for (let checks = 0; checks < 20; checks++) {
       await pause(150);
       const next = await element.locate();
-      if (!next || !this.isVisible(next)) continue;
+      if (!next) continue;
       const still = (['x', 'y', 'width', 'height'] as const).every(
         (key) => Math.abs(next.rect[key] - last.rect[key]) < 1,
       );
@@ -418,7 +420,7 @@ export class E2eDriver {
     if (/\s$/.test(text)) {
       // The seed phrase field moves on at a space, so `fill` cannot read it back.
       await this.tapPoint(point);
-      await pause(500);
+      await this.waitForKeyboard();
       await this.typeText(text);
       return;
     }
@@ -441,10 +443,16 @@ export class E2eDriver {
     const input = inside(node, await this.tree());
     if (input) return input;
     await this.tapElement(element);
-    await pause(700);
+    await this.waitForKeyboard();
     const tree = await this.tree();
     const now = element.pick(tree);
     return now && inside(now, tree);
+  }
+
+  private async waitForKeyboard(): Promise<void> {
+    await expect
+      .poll(() => this.isKeyboardShown(), { timeout: 5_000 })
+      .toBe(true);
   }
 
   private async pressDelete(times: number): Promise<void> {
@@ -461,7 +469,7 @@ export class E2eDriver {
   async typeInElement(element: E2eElement, text: string): Promise<void> {
     if (!(await this.isKeyboardShown())) {
       await this.tapElement(element);
-      await pause(500);
+      await this.waitForKeyboard();
     }
     await this.typeText(text);
   }

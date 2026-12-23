@@ -1,5 +1,7 @@
 // Ported from tests/smoke-appium/confirmations/pay/predict-withdraw-to-money-account.spec.ts
 import { Mockttp } from 'mockttp';
+import { expect } from 'e2e';
+import { TOASTER_TOAST_TEST_ID } from '../../../../../app/components/Nav/App/App.testIds.ts';
 import { test } from '../../../support/test.ts';
 import { withFixtures } from '../../../../framework/fixtures/FixtureHelper.js';
 import FixtureBuilder from '../../../../framework/fixtures/FixtureBuilder.js';
@@ -47,6 +49,7 @@ test.describe(
 
     test('withdraws Predict balance directly to Money account', async ({
       driver: _driver,
+      screen,
       currentDeviceDetails,
     }) => {
       await withFixtures(
@@ -103,6 +106,10 @@ test.describe(
 
           await FooterActions.tapConfirmAndExpectConfirmationUnmount();
 
+          // The toast slides over the back button and takes its taps.
+          const toast = screen.getByTestId(TOASTER_TOAST_TEST_ID).first();
+          await expect(toast).toBeVisible({ timeout: 20_000 });
+          await expect(toast).not.toBeVisible({ timeout: 15_000 });
           await returnToWalletHomeFromPredictHome();
           await TabBarComponent.tapActivity();
 

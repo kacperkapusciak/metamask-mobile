@@ -13,11 +13,11 @@ import PerpsE2EModifiers from '../../../helpers/perps/perps-modifiers.js';
 import { TestSuiteParams } from '../../../framework/types.js';
 import {
   beginPerpsSmokeTestPlaywright,
-  buildPerpsSmokeFixture,
   PERPS_SMOKE_MARKET_SYMBOL,
   PERPS_SMOKE_PERMISSIONS,
   setupPerpsSmokeMocks,
 } from '../../../helpers/perps/perps-smoke-helpers.js';
+import { buildPerpsSmokeFixture } from '../../support/perps-fixture.ts';
 
 test.describe(SmokePerps('Perps - Limit order no fill'), () => {
   test('keeps a limit long open when mark price moves but does not cross the limit', async ({

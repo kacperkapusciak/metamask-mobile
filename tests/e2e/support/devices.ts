@@ -22,3 +22,21 @@ export async function platformVersionOf(udid: string): Promise<string> {
   ]);
   return stdout.trim();
 }
+
+/**
+ * Keeps the software keyboard on screen when iOS believes a hardware one is
+ * attached, which Appium also sets for each session.
+ */
+export async function keepSoftwareKeyboard(udid: string): Promise<void> {
+  await promisify(execFile)('xcrun', [
+    'simctl',
+    'spawn',
+    udid,
+    'defaults',
+    'write',
+    'com.apple.keyboard.preferences',
+    'AutomaticMinimizationEnabled',
+    '-bool',
+    'false',
+  ]);
+}

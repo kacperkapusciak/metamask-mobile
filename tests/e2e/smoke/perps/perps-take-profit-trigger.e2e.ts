@@ -14,10 +14,10 @@ import PerpsE2EModifiers from '../../../helpers/perps/perps-modifiers.js';
 import { TestSuiteParams, Utilities } from '../../../framework/index.js';
 import {
   beginPerpsSmokeTestPlaywright,
-  buildPerpsSmokeFixture,
   PERPS_SMOKE_MARKET_SYMBOL,
   setupPerpsSmokeMocks,
 } from '../../../helpers/perps/perps-smoke-helpers.js';
+import { buildPerpsSmokeFixture } from '../../support/perps-fixture.ts';
 
 test.describe(SmokePerps('Perps - Take profit trigger'), () => {
   test('closes a long when mark price crosses the take profit trigger', async ({

@@ -212,7 +212,7 @@ export class E2eElement {
     const { maxScrolls = 10, direction = 'up' } = options;
     for (let scrolls = 0; ; scrolls++) {
       if (await this.isDisplayed()) {
-        if (scrolls > 0) await pause(1_000);
+        if (scrolls > 0) await this.getElementRect();
         return;
       }
       if (scrolls === maxScrolls) break;

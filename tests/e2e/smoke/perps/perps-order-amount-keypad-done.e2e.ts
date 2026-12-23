@@ -6,11 +6,11 @@ import { navigateToPerpsOrderEntry } from '../../../flows/perps.flow.js';
 import PerpsOrderView from '../../../page-objects/Perps/PerpsOrderView.js';
 import {
   beginPerpsSmokeTestPlaywright,
-  buildPerpsSmokeFixture,
   PERPS_SMOKE_MARKET_SYMBOL,
   PERPS_SMOKE_PERMISSIONS,
   setupPerpsSmokeMocks,
 } from '../../../helpers/perps/perps-smoke-helpers.js';
+import { buildPerpsSmokeFixture } from '../../support/perps-fixture.ts';
 import { Mockttp } from 'mockttp';
 
 /**

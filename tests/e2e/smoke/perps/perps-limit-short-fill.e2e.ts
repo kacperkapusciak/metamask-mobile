@@ -14,11 +14,11 @@ import Utilities from '../../../framework/Utilities.js';
 import { TestSuiteParams } from '../../../framework/types.js';
 import {
   beginPerpsSmokeTestPlaywright,
-  buildPerpsSmokeFixture,
   PERPS_SMOKE_MARKET_SYMBOL,
   PERPS_SMOKE_PERMISSIONS,
   setupPerpsSmokeMocks,
 } from '../../../helpers/perps/perps-smoke-helpers.js';
+import { buildPerpsSmokeFixture } from '../../support/perps-fixture.ts';
 
 test.describe(SmokePerps('Perps - ETH limit short fill'), () => {
   test('creates ETH limit short at Mid, shows open order, then fills after +15%', async ({

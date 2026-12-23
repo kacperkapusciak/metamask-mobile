@@ -156,6 +156,7 @@
     "appium-smoke:android": "yarn playwright test --config tests/playwright.smoke-appium.config.ts --project android-smoke",
     "appium-smoke:mmconnect:android": "yarn playwright test --config tests/playwright.smoke-appium.config.ts --project android-smoke --grep SmokeMMConnect",
     "appium-smoke:ios": "yarn playwright test --config tests/playwright.smoke-appium.config.ts --project ios-smoke",
+    "e2e:ios": "e2e run",
     "appium-smoke:aggregate-timings": "yarn tsx .github/scripts/qa-automation/performance-tests/aggregate-appium-timings.ts",
     "capture-visual-baselines:android": "CAPTURE_BASELINES=true AI_VISUAL_TESTING_ENABLED=true yarn playwright test --project system-android-login-emu --config tests/playwright.system-emulator.config.ts",
     "capture-visual-baselines:ios": "CAPTURE_BASELINES=true AI_VISUAL_TESTING_ENABLED=true yarn playwright test --project system-ios-login-sim --config tests/playwright.system-emulator.config.ts",
@@ -734,6 +735,7 @@
     "@babel/preset-env": "^7.25.3",
     "@babel/register": "^7.24.6",
     "@babel/runtime": "^7.25.0",
+    "@e2e-dev/mobile": "0.13.1",
     "@eslint/eslintrc": "^3",
     "@eslint/js": "^9.39.5",
     "@ethereumjs/common": "^4.4.0",
@@ -818,6 +820,7 @@
     "appium": "3.9.0",
     "appium-adb": "^14.5.0",
     "appium-chromium-driver": "^2.0.2",
+    "appium-remote-debugger": "16.0.3",
     "appium-uiautomator2-driver": "8.2.2",
     "appium-xcuitest-driver": "12.1.4",
     "assert": "^1.5.0",
@@ -834,6 +837,7 @@
     "deprecated-react-native-prop-types": "^5.0.0",
     "dotenv": "^16.0.3",
     "dpdm": "^3.14.0",
+    "e2e": "0.26.1",
     "eas-cli": "^12.6.1",
     "esbuild": "^0.25.10",
     "esbuild-register": "^3.6.0",
@@ -899,7 +903,8 @@
     "webpack": "^5.88.2",
     "webpack-cli": "^5.1.4",
     "ws": "^8.20.1",
-    "xhr2": "^0.2.1"
+    "xhr2": "^0.2.1",
+    "xpath": "0.0.34"
   },
   "engines": {
     "node": "^24.22.1",

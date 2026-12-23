@@ -1,0 +1,154 @@
+// Ported from tests/smoke-appium/predict/predict-cash-out.spec.ts
+import { test } from '../../support/test.ts';
+import { SmokePredictions } from '../../../tags.js';
+import { withFixtures } from '../../../framework/fixtures/FixtureHelper.js';
+import FixtureBuilder from '../../../framework/fixtures/FixtureBuilder.js';
+import PredictDetailsPage from '../../../page-objects/Predict/PredictDetailsPage.js';
+import PredictHome from '../../../page-objects/Predict/PredictHome.js';
+import PredictPositions from '../../../page-objects/Predict/PredictPositions.js';
+import Assertions from '../../../framework/Assertions.js';
+import {
+  remoteFeatureFlagPredictEnabled,
+  remoteFeatureFlagHomepageSectionsV1Enabled,
+} from '../../../api-mocking/mock-responses/feature-flags-mocks.js';
+import {
+  POLYMARKET_COMPLETE_MOCKS,
+  POLYMARKET_POSITIONS_WITH_WINNINGS_MOCKS,
+  POLYMARKET_POST_CASH_OUT_MOCKS,
+  POLYMARKET_REMOVE_CASHED_OUT_POSITION_MOCKS,
+  POLYMARKET_UPDATE_USDC_BALANCE_MOCKS,
+} from '../../../api-mocking/mock-responses/polymarket/polymarket-mocks.js';
+import { Mockttp } from 'mockttp';
+import { setupRemoteFeatureFlagsMock } from '../../../api-mocking/helpers/remoteFeatureFlagsHelper.js';
+import PredictCashOutPage from '../../../page-objects/Predict/PredictCashOutPage.js';
+import TabBarComponent from '../../../page-objects/wallet/TabBarComponent.js';
+import { SPURS_PELICANS_POSITION_ID } from '../../../api-mocking/mock-responses/polymarket/polymarket-constants.js';
+import {
+  loginForPredictTests,
+  remoteFeatureFlagExtendedSportsMarketsDisabledForPredictSmoke,
+  remoteFeatureFlagPerpsDisabledForPredictSmoke,
+} from '../../../smoke-appium/predict/helpers/predict-helpers.js';
+import { resolveE2EWaitTimeoutMs } from '../../../framework/Constants.js';
+import ToastModal from '../../../page-objects/wallet/ToastModal.js';
+import {
+  openPredictPositionsFromWallet,
+  returnToWalletHomeFromPredictHome,
+} from '../../../flows/predict.flow.js';
+/*
+Test Scenario: Cash out on open position - Spurs vs. Pelicans
+  Verifies the cash out flow for a predictions position:
+  1. From Trade → Predict Home → Positions, open Spurs vs. Pelicans details
+     (homepage scrollAndTapPredictionsPosition is flaky on Android — MMQA-2676)
+  2. Cash out the position with updated mocks
+  3. Verify balance and cash out in Activities tab
+  */
+const positionDetails = {
+  name: 'Spurs vs. Pelicans',
+  cashOutValue: '$30.75',
+  initialBalance: '$28.16',
+  newBalance: '$57.44',
+};
+
+const PredictionMarketFeature = async (mockServer: Mockttp) => {
+  await setupRemoteFeatureFlagsMock(mockServer, {
+    ...remoteFeatureFlagPerpsDisabledForPredictSmoke(),
+    ...remoteFeatureFlagExtendedSportsMarketsDisabledForPredictSmoke(),
+    ...remoteFeatureFlagPredictEnabled(true),
+    ...remoteFeatureFlagHomepageSectionsV1Enabled(),
+    // TODO: Fix this test to support the FF-enabled Predict bottom sheet / any-token flow.
+    predictBottomSheet: {
+      enabled: false,
+      minimumVersion: '0.0.0',
+    },
+    predictWithAnyToken: {
+      enabled: false,
+      minimumVersion: '0.0.0',
+    },
+    carouselBanners: false,
+  });
+  await POLYMARKET_COMPLETE_MOCKS(mockServer);
+  await POLYMARKET_POSITIONS_WITH_WINNINGS_MOCKS(mockServer, false); // do not include winnings. Claim Button is animated and problematic for e2e
+};
+
+test.describe(SmokePredictions('Predictions'), () => {
+  test('cashes out on open position: Spurs vs. Pelicans', async ({
+    driver: _driver,
+    currentDeviceDetails,
+  }) => {
+    await withFixtures(
+      {
+        fixture: new FixtureBuilder()
+          .withPolygon()
+          .withMetaMetricsOptIn()
+          .build(),
+        restartDevice: true,
+        disableLocalNodes: true,
+        testSpecificMock: PredictionMarketFeature,
+        currentDeviceDetails,
+      },
+      async ({ mockServer }) => {
+        await loginForPredictTests();
+        // Trade → Predict Home → Positions (L44) — avoid homepage
+        // scrollAndTapPredictionsPosition (Android MMQA-2676 flake).
+        await openPredictPositionsFromWallet({
+          homeDescription: 'Predict home should be visible before cash out',
+        });
+        await PredictPositions.tapOpenPositionByName(positionDetails.name);
+        await Assertions.expectElementToBeVisible(
+          PredictDetailsPage.container,
+          {
+            timeout: resolveE2EWaitTimeoutMs(20_000),
+            description: 'Predict market details screen should be visible',
+          },
+        );
+        await POLYMARKET_POST_CASH_OUT_MOCKS(mockServer);
+
+        await PredictDetailsPage.tapGameCashOutButton(
+          SPURS_PELICANS_POSITION_ID,
+        );
+        await Assertions.expectElementToBeVisible(
+          PredictCashOutPage.container,
+          {
+            description: 'Predict cash out page should be visible',
+          },
+        );
+
+        await Assertions.expectElementToBeVisible(
+          PredictCashOutPage.cashOutButton,
+          {
+            description: 'Predict cash out button should be visible',
+          },
+        );
+
+        await PredictCashOutPage.tapCashOutButton();
+
+        // Register position-removal and balance-update mocks only AFTER the
+        // cash-out confirmation tap. Registering them earlier causes a race
+        // condition: a background refetch can pick up the "position removed"
+        // response while the Cash Out button is still needed, making it vanish.
+        await POLYMARKET_REMOVE_CASHED_OUT_POSITION_MOCKS(mockServer);
+        await POLYMARKET_UPDATE_USDC_BALANCE_MOCKS(mockServer, 'cash-out');
+
+        // Top toast covers the market-details back control until it auto-dismisses.
+        await ToastModal.waitForToastToDismiss();
+        await PredictDetailsPage.tapBackButton();
+        // Entry was Positions → details, so back returns to Positions — verify
+        // balance there (no homepage re-entry / wallet-home settle mid-flow).
+        await PredictPositions.waitForScreenToDisplay({
+          description:
+            'Predict Positions should be visible after cash-out back',
+        });
+        await PredictPositions.expectAvailableBalance(
+          positionDetails.newBalance,
+        );
+        await PredictPositions.tapBackButton();
+        await PredictHome.waitForScreenToDisplay({
+          description: 'Predict home should be visible after verifying balance',
+        });
+
+        await returnToWalletHomeFromPredictHome();
+        await TabBarComponent.tapActivity();
+      },
+    );
+  });
+});

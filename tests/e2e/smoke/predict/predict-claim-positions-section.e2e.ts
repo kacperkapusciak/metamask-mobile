@@ -1,0 +1,67 @@
+// Ported from tests/smoke-appium/predict/predict-claim-positions-section.spec.ts
+import { test } from '../../support/test.ts';
+import { SmokePredictions } from '../../../tags.js';
+import { withFixtures } from '../../../framework/fixtures/FixtureHelper.js';
+import FixtureBuilder from '../../../framework/fixtures/FixtureBuilder.js';
+import Assertions from '../../../framework/Assertions.js';
+import PredictClaimPage from '../../../page-objects/Predict/PredictClaimPage.js';
+import { predictClaimPositionsAnalyticsExpectations } from '../../../helpers/analytics/expectations/predict-claim-positions.analytics.js';
+import PredictHome from '../../../page-objects/Predict/PredictHome.js';
+import PredictPositions from '../../../page-objects/Predict/PredictPositions.js';
+import ToastModal from '../../../page-objects/wallet/ToastModal.js';
+import { openPredictPositionsFromWallet } from '../../../flows/predict.flow.js';
+import {
+  loginForPredictTests,
+  PredictHelpers,
+} from '../../../smoke-appium/predict/helpers/predict-helpers.js';
+import {
+  postClaimMocks,
+  predictionMarketFeature,
+  verifyResolvedPositionsRemoved,
+} from '../../../smoke-appium/predict/helpers/predict-claim-positions.helpers.js';
+
+test.describe(SmokePredictions('Claim winnings:'), () => {
+  test('claim winnings via Predict Positions', async ({
+    driver: _driver,
+    currentDeviceDetails,
+  }) => {
+    await withFixtures(
+      {
+        fixture: new FixtureBuilder()
+          .withPolygon()
+          .withMetaMetricsOptIn()
+          .build(),
+        restartDevice: true,
+        disableLocalNodes: true,
+        testSpecificMock: predictionMarketFeature,
+        currentDeviceDetails,
+      },
+      async ({ mockServer }) => {
+        await PredictHelpers.setPortugalLocation();
+        await loginForPredictTests();
+
+        await openPredictPositionsFromWallet();
+        await PredictPositions.tapClaimButton();
+
+        await postClaimMocks(mockServer);
+
+        await Assertions.expectElementToBeVisible(PredictClaimPage.container, {
+          description: 'Predict claim page should be visible',
+        });
+
+        await PredictClaimPage.tapClaimConfirmButton();
+
+        await verifyResolvedPositionsRemoved();
+
+        // Confirm `goBack` returns to Positions, not wallet home. Claim toast
+        // covers the header back control until it dismisses.
+        await ToastModal.waitForToastToDismiss();
+        await PredictPositions.tapBackButton();
+        await PredictHome.waitForScreenToDisplay({
+          description: 'Predict home should be visible after claim',
+        });
+        await PredictHome.expectAmountDisplayed('$48.16');
+      },
+    );
+  });
+});

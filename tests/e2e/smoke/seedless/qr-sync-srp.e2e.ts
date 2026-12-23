@@ -1,0 +1,87 @@
+// Ported from tests/smoke-appium/seedless/qr-sync-srp.spec.ts
+import type { Mockttp } from 'mockttp';
+import { test } from '../../support/test.ts';
+import { SmokeSeedlessOnboarding } from '../../../tags.js';
+import FixtureBuilder from '../../../framework/fixtures/FixtureBuilder.js';
+import { withFixtures } from '../../../framework/fixtures/FixtureHelper.js';
+import { setupRemoteFeatureFlagsMock } from '../../../api-mocking/helpers/remoteFeatureFlagsHelper.js';
+import { remoteFeatureMultichainAccountsAccountDetails } from '../../../api-mocking/mock-responses/feature-flags-mocks.js';
+import WalletView from '../../../page-objects/wallet/WalletView.js';
+import {
+  completeExistingUserQrSyncSrp,
+  completeNewUserQrSyncSrp,
+} from '../../../flows/qr-sync.flow.js';
+import { assertAccountCount } from '../../../flows/accounts.flow.js';
+import { waitForWalletHomePlaywright } from '../../../flows/wallet.flow.js';
+import { resolveE2EWaitTimeoutMs } from '../../../framework/Constants.js';
+import type { TestSuiteParams } from '../../../framework/index.js';
+
+const DEFAULT_ACCOUNT_NAME = 'Account 1';
+
+const enableQrSyncFlag = async (mockServer: Mockttp) => {
+  await setupRemoteFeatureFlagsMock(mockServer, {
+    ...remoteFeatureMultichainAccountsAccountDetails(),
+    mobileQRUi: { enabled: true },
+  });
+};
+
+/**
+ * Device smoke: mobile ↔ extension QR SRP sync.
+ * Asserts sync outcome (account count), not generic account-list UI.
+ */
+test.describe(
+  SmokeSeedlessOnboarding('QR sync SRP — mobile ↔ extension'),
+  () => {
+    test('new user: imports SRP from extension sync and lands on wallet home', async ({
+      driver: _driver,
+      currentDeviceDetails,
+    }) => {
+      await withFixtures(
+        {
+          fixture: new FixtureBuilder().withOnboardingFixture().build(),
+          restartDevice: true,
+          currentDeviceDetails,
+          testSpecificMock: enableQrSyncFlag,
+          useCommandQueueServer: true,
+        },
+        async ({ commandQueueServer }: TestSuiteParams) => {
+          if (!commandQueueServer) {
+            throw new Error('Command queue server not found');
+          }
+
+          await completeNewUserQrSyncSrp({ commandQueueServer });
+
+          await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(30_000));
+
+          await WalletView.tapIdenticon();
+          await assertAccountCount(DEFAULT_ACCOUNT_NAME, 1, 15_000);
+        },
+      );
+    });
+
+    test('existing user: links extension and imports one additional SRP', async ({
+      driver: _driver,
+      currentDeviceDetails,
+    }) => {
+      await withFixtures(
+        {
+          fixture: new FixtureBuilder().build(),
+          restartDevice: true,
+          currentDeviceDetails,
+          testSpecificMock: enableQrSyncFlag,
+          useCommandQueueServer: true,
+        },
+        async ({ commandQueueServer }: TestSuiteParams) => {
+          if (!commandQueueServer) {
+            throw new Error('Command queue server not found');
+          }
+
+          await completeExistingUserQrSyncSrp({ commandQueueServer });
+
+          await WalletView.tapIdenticon();
+          await assertAccountCount(DEFAULT_ACCOUNT_NAME, 2, 15_000);
+        },
+      );
+    });
+  },
+);

@@ -474,6 +474,7 @@ module.exports = {
         'scripts/**/*.{js,ts}',
         '.yarn/plugins/**/*.test.ts',
         'tests/tools/**/*.{js,ts}',
+        'tests/e2e/support/**/*.ts',
         'app.config.js',
       ],
       rules: {

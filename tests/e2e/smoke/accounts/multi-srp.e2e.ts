@@ -1,0 +1,116 @@
+// Ported from tests/smoke-appium/accounts/multi-srp.spec.ts
+import { test } from '../../support/test.ts';
+import { SmokeAccounts } from '../../../tags.js';
+import {
+  ensureAccountListOpenPlaywright,
+  loginAndOpenAccountList,
+} from '../../../flows/wallet.flow.js';
+import AccountListBottomSheet from '../../../page-objects/wallet/AccountListBottomSheet.js';
+import {
+  assertAccountCount,
+  importSrpAndReturnToWalletHome,
+  renameAccountAtIndex,
+} from '../../../flows/accounts.flow.js';
+import { withIdentityFixtures } from '../../../smoke/identity/utils/withIdentityFixtures.js';
+import { arrangeTestUtils } from '../../../smoke/identity/utils/helpers.js';
+import {
+  UserStorageMockttpControllerEvents,
+  UserStorageMockttpController,
+} from '../../../smoke/identity/utils/user-storage/userStorageMockttpController.js';
+import { createUserStorageController } from '../../../smoke/identity/utils/mocks.js';
+import { IDENTITY_TEAM_SEED_PHRASE_2 } from '../../../smoke/identity/utils/constants.js';
+import { identityFixtureOptions } from '../../../smoke-appium/accounts/identity-fixture-options.js';
+
+// Skipped (flaky): account syncing across multiple SRPs is intermittently failing in CI.
+test.describe(
+  SmokeAccounts('Account syncing - Multiple SRPs'),
+  { skip: true },
+  () => {
+    let sharedUserStorageController: UserStorageMockttpController;
+
+    test.beforeAll(() => {
+      sharedUserStorageController = createUserStorageController();
+    });
+
+    const DEFAULT_ACCOUNT_NAME = 'Account 1';
+    const SECOND_ACCOUNT_NAME = 'Account 2';
+    const SRP_2_RENAMED_ACCOUNT = 'Number 4';
+
+    test('adds accounts across multiple SRPs and syncs them', async ({
+      driver: _driver,
+      currentDeviceDetails,
+    }) => {
+      const fixtureOptions = identityFixtureOptions(
+        sharedUserStorageController,
+        currentDeviceDetails,
+      );
+
+      // Phase 1: Wait for the initial full sync, then add an account on SRP 1,
+      // import SRP 2, add and rename an account on SRP 2, and verify each
+      // mutation is reflected in the mocked user-storage backend.
+      await withIdentityFixtures(
+        fixtureOptions,
+        async ({ userStorageMockttpController }) => {
+          await loginAndOpenAccountList({
+            scenarioType: 'e2e',
+          });
+          await assertAccountCount(DEFAULT_ACCOUNT_NAME, 1);
+
+          const {
+            prepareEventsEmittedCounter,
+            waitUntilSyncedAccountsNumberEquals,
+          } = arrangeTestUtils(userStorageMockttpController);
+
+          await waitUntilSyncedAccountsNumberEquals(1);
+
+          const { waitUntilEventsEmittedNumberEquals } =
+            prepareEventsEmittedCounter(
+              UserStorageMockttpControllerEvents.PUT_SINGLE,
+            );
+
+          await AccountListBottomSheet.tapAddAccountButtonV2();
+          await waitUntilSyncedAccountsNumberEquals(2);
+          await assertAccountCount(SECOND_ACCOUNT_NAME, 1);
+
+          await importSrpAndReturnToWalletHome(IDENTITY_TEAM_SEED_PHRASE_2);
+          // Retry-capable open: a single identicon tap can miss while wallet
+          // chrome is still settling after SRP import.
+          await ensureAccountListOpenPlaywright();
+          await waitUntilSyncedAccountsNumberEquals(3);
+
+          await AccountListBottomSheet.tapAddAccountButtonV2({
+            srpIndex: 1,
+            shouldWait: true,
+          });
+          await waitUntilSyncedAccountsNumberEquals(4);
+          await assertAccountCount(DEFAULT_ACCOUNT_NAME, 2);
+          await assertAccountCount(SECOND_ACCOUNT_NAME, 2);
+
+          await renameAccountAtIndex(3, SRP_2_RENAMED_ACCOUNT, {
+            shouldWait: true,
+          });
+          await assertAccountCount(SRP_2_RENAMED_ACCOUNT, 1);
+
+          await waitUntilEventsEmittedNumberEquals(5);
+        },
+      );
+
+      // Phase 2: Restart the app with the same shared user-storage state.
+      // Re-import SRP 2 and verify all accounts from both SRPs are restored.
+      await withIdentityFixtures(fixtureOptions, async () => {
+        await loginAndOpenAccountList({
+          scenarioType: 'e2e',
+        });
+        await importSrpAndReturnToWalletHome(IDENTITY_TEAM_SEED_PHRASE_2);
+        await ensureAccountListOpenPlaywright();
+        for (const [accountName, count] of Object.entries({
+          [DEFAULT_ACCOUNT_NAME]: 2,
+          [SECOND_ACCOUNT_NAME]: 1,
+          [SRP_2_RENAMED_ACCOUNT]: 1,
+        })) {
+          await assertAccountCount(accountName, count, 10000);
+        }
+      });
+    });
+  },
+);

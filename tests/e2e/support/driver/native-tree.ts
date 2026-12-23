@@ -208,7 +208,7 @@ const PLAIN_VIEWS = new Set(['Other', 'ScrollView']);
 /**
  * Over a web page the capture comes from XCTest, which copies a control's
  * label onto the plain views around it. A tap on such a view would miss the
- * control, so only the innermost node keeps the label.
+ * control, so only the innermost node, and views with a test id, keep it.
  */
 function withoutCopiedLabels(
   source: readonly SnapshotNode[],
@@ -220,7 +220,11 @@ function withoutCopiedLabels(
     if (!label) continue;
     let above = byIndex.get(parentIndex ?? -1);
     while (above) {
-      if (above.label === label && PLAIN_VIEWS.has(above.type ?? '')) {
+      if (
+        above.label === label &&
+        !above.identifier &&
+        PLAIN_VIEWS.has(above.type ?? '')
+      ) {
         copies.add(above.index);
       }
       above = byIndex.get(above.parentIndex ?? -1);
